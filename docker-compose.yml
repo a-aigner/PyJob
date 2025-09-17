@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  pyjob:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongodb:27017/pyjob
+      - PORT=3000
+      - PYTHON_BASE_PATH=/tmp/pyjob-envs
+      - MAX_CONCURRENT_JOBS=5
+      - LOG_LEVEL=info
+    volumes:
+      - pyjob-logs:/app/logs
+      - pyjob-envs:/tmp/pyjob-envs
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=pyjob
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mongodb-data:
+  pyjob-logs:
+  pyjob-envs:
